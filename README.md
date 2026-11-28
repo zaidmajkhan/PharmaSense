@@ -1,18 +1,26 @@
 # PharmaSense
 
-**Hypertension-focused medication + nutrition label-scan prototype**  
-Built with Expo (React Native) + TypeScript. Runs as a **phone app** and as a **browser demo**.
+Hypertension-focused medication and nutrition label-scan prototype (Expo / React Native).
 
-Drug facts are cached locally in SQLite (seeded from OpenFDA and RxNorm). The app does not call those APIs during normal use.
+**Status: Built, not yet in an app store**
 
-> **Not medical advice. Prototype only.**  
-> Check with a pharmacist or doctor before changing medications, diet, or treatment. Blood-pressure flags are a small curated list for education demos and must be reviewed by a licensed pharmacist before any real use.
+Drug data is informational only and not medical advice. Check with a pharmacist or doctor before changing medications, diet, or treatment. Blood-pressure flags are a small curated list for education demos and must be reviewed by a licensed pharmacist before any real use.
+
+## What it does
+
+- Caches ~200 OTC and prescription drugs locally in SQLite (seeded from OpenFDA and RxNorm) for Search, Flashcards, Drug of the Day, and drug detail screens
+- Scans medication and nutrition labels via camera (native) or photo upload (web); extraction goes through a server Claude vision route (`src/app/api/scan+api.ts`); photos are not saved
+- Keeps a local **My medications** list and a daily **Sodium watch** log on device (no accounts, no cloud sync)
+- **Ask AI** chats with Claude through `src/app/api/ask+api.ts`, grounded only in the local drug cache (no invented doses or brands)
+- Shows curated blood-pressure relevance flags from `src/data/bp-flags.json` when a match is found (never generated freeform by the model)
+
+**Tech:** Expo / React Native, Claude API (Anthropic), expo-sqlite, expo-router. Server routes read `ANTHROPIC_API_KEY` from the environment (and optional `ANTHROPIC_MODEL`); the key is not bundled into the client.
 
 ---
 
-## Quick start (website demo — easiest way to show it)
+## Quick start (website demo)
 
-No phone or Apple/Android build required.
+No phone build required.
 
 ```bash
 git clone https://github.com/zaidmajkhan/PharmaSense.git
@@ -21,25 +29,19 @@ npm install
 cp .env.example .env
 ```
 
-Edit `.env` and set:
+Put your real key in `.env` (this file is gitignored):
 
 ```bash
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-Then:
-
 ```bash
 npm run demo:web
 ```
 
-Open the URL Expo prints (usually `http://localhost:8081`).
+Open the URL Expo prints (usually `http://localhost:8081`). On a laptop the UI is phone-framed; on web use **Scan → Upload label photo**.
 
-- On a **laptop**, the site shows a phone-framed demo.
-- On a **narrow window / phone browser**, it is full width.
-- On web, use **Scan → Upload label photo** (camera is for native builds).
-
-### Share a public link
+### Deploy a shareable web demo
 
 ```bash
 npm install -g eas-cli
@@ -48,36 +50,17 @@ eas env:create --name ANTHROPIC_API_KEY --environment production --visibility se
 npm run deploy:server
 ```
 
-That exports the web app and deploys it with EAS Hosting (same host serves Ask AI + Scan APIs).
-
 ---
 
-## What it does
+## Tabs and screens
 
-| Feature | What you can demo |
-| --- | --- |
-| **Home** | Hypertension dashboard: Scan CTA, My medications, Sodium watch, Drug of the Day, recent drugs |
-| **Scan** | Medication + nutrition labels via camera (native) or photo upload (web) |
-| **BP flags** | Curated warnings (e.g. decongestants, NSAIDs) from `src/data/bp-flags.json` — never freeform AI |
-| **Sodium watch** | Sodium vs 2,300 mg / 1,500 mg references; log items for today (local only) |
-| **My medications** | Local list from scans or Search; remove anytime; no accounts |
-| **Ask AI** | Claude grounded in the local drug cache (no invented doses/brands) |
-| **Search** | Name / class / brand search of 200 cached drugs |
-| **Flashcards** | Study cards for the local cache |
+- **Home** — Scan CTA, My medications and Sodium watch summaries, Drug of the Day, recently viewed
+- **Ask AI** — Claude chat grounded in the local cache; thread saved on device
+- **Scan** — camera or library/upload → scan API → result screen
+- **Search** — name / class / brand search; add to My medications from drug detail
+- **Flashcards** — swipeable study cards
 
-Related screens: Scan result, My medications, About/safety, Privacy.
-
----
-
-## Privacy (short version)
-
-- No accounts and no cloud sync for meds or sodium logs.
-- Scan images are **not saved** — processed in memory, then discarded.
-- Keep patient name/address out of the camera frame when possible.
-- No analytics or tracking SDKs.
-- API keys stay on the server (`.env` / EAS secrets), never in the client bundle.
-
-Full policy: in-app `/privacy` route.
+Also: Scan result, My medications, About/safety, Privacy (`/privacy`).
 
 ---
 
@@ -88,9 +71,9 @@ The app never holds an Anthropic key. Ask AI posts to `src/app/api/ask+api.ts`, 
 1. Validates the request (message limits + RxNorm ids)
 2. Rate-limits per install id and per IP
 3. Looks up drug context from the server copy of `drugs.json`
-4. Calls Anthropic with `ANTHROPIC_API_KEY`
+4. Calls Anthropic with `process.env.ANTHROPIC_API_KEY`
 
-Safety behavior: no doses/brands from the model, “see a doctor if…” notes, severe symptoms redirect to care.
+Safety behavior in the prompt path: no doses/brands from the model, “see a doctor if…” notes, severe symptoms redirect to care.
 
 ---
 
@@ -100,15 +83,21 @@ Scan posts image data to `src/app/api/scan+api.ts`, which:
 
 1. Validates mime type and size
 2. Rate-limits per install id and per IP
-3. Calls Claude vision with the same server-side key
+3. Calls Claude vision with `process.env.ANTHROPIC_API_KEY`
 4. Returns structured JSON only (`labelType`, medication fields, nutrition/sodium fields, `confidence`, `rawText`, `reason`)
 5. Does **not** log image bytes or `rawText`
 
-Then on device/browser:
+Then on device/browser: medication names are matched against the local SQLite cache; BP flags come only from curated `bp-flags.json`; nutrition sodium can be logged to today’s local total (2,300 mg / 1,500 mg reference bars).
 
-- Medication names are matched against the local SQLite cache
-- BP flags come only from curated `bp-flags.json`
-- Nutrition sodium can be logged to today’s local total
+---
+
+## Privacy
+
+- No accounts and no cloud sync for meds or sodium logs
+- Scan images are not saved — processed in memory, then discarded
+- Keep patient name/address out of the camera frame when possible
+- No analytics or tracking SDKs
+- API keys stay in `.env` / EAS secrets, never in the client bundle
 
 ---
 
@@ -122,29 +111,23 @@ cp .env.example .env   # set ANTHROPIC_API_KEY
 npx expo start
 ```
 
-`npx expo start` serves the app and API routes together.
-
-Because this project uses `expo-camera`, `expo-image-picker`, and `expo-dev-client`, camera Scan needs a **dev/native build**:
+Camera Scan needs a dev/native build (`expo-camera`, `expo-image-picker`, `expo-dev-client`):
 
 ```bash
 npx expo run:ios
 # or
 npx expo run:android
-# or
-eas build --profile development -p ios
-eas build --profile preview -p android
+# or EAS: development (iOS) / preview APK (Android)
 ```
 
 ### Drug cache
 
-The repo ships `src/data/drugs.json` (200 common OTC + prescription drugs) with RxNorm RxCUIs and brand names when available.
+`src/data/drugs.json` ships ~200 common drugs with RxNorm RxCUIs and brand names when available.
 
 ```bash
 npm run seed      # refresh from OpenFDA / RxNorm (Node)
 npm run seed:py   # same, Python
 ```
-
-The app imports JSON into on-device SQLite on first launch (and when the seed file changes).
 
 ---
 
@@ -161,7 +144,7 @@ CI runs lint, typecheck, and unit tests on every push. `test:ai` is manual-only.
 
 ---
 
-## Deploy / store builds
+## Deploy / native builds
 
 ```bash
 npm install -g eas-cli
@@ -171,12 +154,12 @@ eas env:create --name ANTHROPIC_API_KEY --environment production --visibility se
 eas env:create --name ANTHROPIC_API_KEY --environment preview --visibility secret
 npm run deploy:server
 
-eas build --profile preview -p android      # internal APK
-eas build --profile production -p ios       # App Store / TestFlight path
+eas build --profile preview -p android
+eas build --profile production -p ios
 eas submit -p ios
 ```
 
-After deploy, use `https://<your-deployment>.expo.app/privacy` in store listings.
+After a web deploy, the privacy page is at `https://<your-deployment>.expo.app/privacy`.
 
 ---
 
@@ -190,12 +173,3 @@ src/db/             SQLite helpers (meds, sodium, usage)
 src/server/         Anthropic + request validation / rate limits
 tests/              Jest unit tests
 ```
-
----
-
-## Notes for demos
-
-1. Start with the **website demo** (`npm run demo:web`) if you cannot install on a phone yet.
-2. Have a clear medication label photo and a Nutrition Facts photo ready for Scan upload.
-3. Say clearly: prototype, local cache, curated BP flags, not clinical software.
-4. iOS native demos later need a Mac + Apple Developer account; Expo/React Native is the shared codebase for both platforms.
