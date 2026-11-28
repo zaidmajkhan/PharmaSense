@@ -2,19 +2,20 @@
 
 Hypertension-focused medication and nutrition label-scan prototype (Expo / React Native).
 
-**Status: Built, not yet in an app store**
+**Status: Complete (v1.0.0). Not yet published to an app store.**
 
 Drug data is informational only and not medical advice. Check with a pharmacist or doctor before changing medications, diet, or treatment. Blood-pressure flags are a small curated list for education demos and must be reviewed by a licensed pharmacist before any real use.
 
-## What it does
+## Features
 
-- Caches ~200 OTC and prescription drugs locally in SQLite (seeded from OpenFDA and RxNorm) for Search, Flashcards, Drug of the Day, and drug detail screens
-- Scans medication and nutrition labels via camera (native) or photo upload (web); extraction goes through a server Claude vision route (`src/app/api/scan+api.ts`); photos are not saved
-- Keeps a local **My medications** list and a daily **Sodium watch** log on device (no accounts, no cloud sync)
-- **Ask AI** chats with Claude through `src/app/api/ask+api.ts`, grounded only in the local drug cache (no invented doses or brands)
-- Shows curated blood-pressure relevance flags from `src/data/bp-flags.json` when a match is found (never generated freeform by the model)
+- Home dashboard
+- Label scan (camera and web upload)
+- Ask AI grounded in a local drug cache
+- Search and drug detail
+- Flashcards
+- My medications with sodium watch and blood pressure flags
 
-**Tech:** Expo / React Native, Claude API (Anthropic), expo-sqlite, expo-router. Server routes read `ANTHROPIC_API_KEY` from the environment (and optional `ANTHROPIC_MODEL`); the key is not bundled into the client.
+Claude calls run through server API routes (`/api/ask`, `/api/scan`); the API key is never in the client.
 
 ---
 
